@@ -1,9 +1,10 @@
+import json
 import logging
 import os
 import random
 import plotly.graph_objects as go
 import pandas as pd
-import json
+import threading
 
 from datetime import datetime
 from fastapi import APIRouter, Request, Query, Body, Cookie, Response, HTTPException
@@ -23,7 +24,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["sankey"])
 templates = Jinja2Templates(directory="templates")
 
-ENABLE_CALIBRATION = True  # Глобальная переменная в начале файла
+_sankey_semaphore = threading.BoundedSemaphore(value=2)
+
+ENABLE_CALIBRATION = True
 
 COOKIE_NAME = "sankey_filters"
 COOKIE_MAX_AGE = 60 * 60 * 24 * 30  # 30 дней
@@ -156,7 +159,6 @@ async def sankey_save_positions(
     return SavePositionsResponse(success=success, saved=saved)
         
 
-
 @router.get("/sankey-gif")
 def get_sankey_gif(
     date: str = Query(default=default_date()),
@@ -180,6 +182,24 @@ def get_sankey_gif(
     except FilterParseError as e:
         return JSONResponse(status_code=400, content={"error": f"Некорректный фильтр: {e}"})
 
+    if not _sankey_semaphore.acquire(blocking=False):
+        logger.warning(
+            "Sankey-рендер отклонён: превышен лимит параллельных генераций "
+            "(date=%s, zone_type=%s)",
+            date,
+            zone_type,
+        )
+        return JSONResponse(
+            status_code=429,
+            content={
+                "error": "Генерация отчёта уже выполняется, попробуйте позже",
+                "retry_after_seconds": 10,
+            },
+            headers={"Retry-After": "10"},
+        )
+
+    mp4_path: str | None = None
+    response: FileResponse | None = None
     try:
         gif_service = GifService()
 
@@ -192,19 +212,21 @@ def get_sankey_gif(
                 interval_minutes=interval_minutes,
                 duration=duration,
                 max_frames=max_frames,
-                filters=filters,       
-                convert_to_mp4=True,        # <-- ключевой флаг
+                filters=filters,
+                convert_to_mp4=True,
             )
 
             elapsed = (datetime.now() - start_time).total_seconds()
             logger.info(f"MP4 создан за {elapsed:.2f} секунд")
 
             if mp4_path and os.path.exists(mp4_path):
-                return FileResponse(
+                response = FileResponse(
                     mp4_path,
                     media_type="video/mp4",
                     filename=f"sankey_dynamics_{date}_{zone_type}.mp4",
                 )
+                mp4_path = None
+                return response
             else:
                 return JSONResponse(
                     status_code=404,
@@ -217,3 +239,16 @@ def get_sankey_gif(
             status_code=500,
             content={"error": f"Ошибка: {str(e)}"},
         )
+    finally:
+        if mp4_path and os.path.exists(mp4_path):
+            try:
+                os.remove(mp4_path)
+                logger.debug("Удалён временный файл после ошибки: %s", mp4_path)
+            except OSError as cleanup_err:
+                logger.warning(
+                    "Не удалось удалить временный файл %s: %s",
+                    mp4_path,
+                    cleanup_err,
+                )
+
+        _sankey_semaphore.release()

@@ -152,7 +152,14 @@ const FilterCore = (function () {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
             keepalive: true,
-        }).catch(err => console.warn('Не удалось сохранить фильтры:', err));
+        })
+            .then(resp => {
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            })
+            .catch(err => {
+                console.warn('Не удалось сохранить фильтры:', err);
+                alert('Не удалось сохранить настройки фильтров — при следующем открытии страницы они могут сброситься.');
+            });
     }
 
     return {

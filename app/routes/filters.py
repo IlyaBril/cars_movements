@@ -39,7 +39,8 @@ async def save_sankey_filters(
         key=COOKIE_NAME,
         value=json.dumps(merged, ensure_ascii=True),
         max_age=COOKIE_MAX_AGE,
-        httponly=False,
+        httponly=True,
+        secure=True,
         samesite="lax",
         path="/",
     )
