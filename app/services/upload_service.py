@@ -29,7 +29,6 @@ class DataService:
     
     def __exit__(self, exc_type, exc_val, exc_tb):
         self._sqlite_sesion.close()
-        self._psql_session.close()
 
     def clear_database(self) -> Tuple[bool, str]:
         """Очистить базу данных"""
