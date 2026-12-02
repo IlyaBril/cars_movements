@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 class BaseZoneService:
     def __init__(self):
-        self._sqlite_session = SQLiteSession
+        self._sqlite_session = SQLiteSession()
         self._movement_repo = MovementRepository(self._sqlite_session)
 
     def __enter__(self):
