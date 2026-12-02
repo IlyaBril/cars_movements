@@ -38,7 +38,6 @@ async def groups_page(request: Request):
             "request": request,
             "available_zones": available_zones,  # Передаем все зоны
             "groups": groups,
-            "groups_json": json.dumps(groups)
             }
         )
 
@@ -129,7 +128,6 @@ async def zones_page(request: Request):
             "request": request,
             "all_zones": all_zones,  # Передаем все зоны
             "groups": dash_boards,
-            "groups_json": json.dumps(groups)
             }
         )
 
