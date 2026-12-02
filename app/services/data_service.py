@@ -1,18 +1,13 @@
-import json
 import pandas as pd
 import logging
-from datetime import datetime, date
-from fastapi import Depends
+from datetime import date
 from io import BytesIO
-from typing import List, Tuple, Dict, Annotated, Optional
-from sqlalchemy.orm import Session
-from marshmallow import ValidationError
+from typing import List, Tuple, Dict, Optional
 
-from app.db.models import ZoneStats, Movement
+from app.db.models import ZoneStats
 from app.db.repository import MovementRepository
 from app.db.database import SQLiteSession
 from app.db.schemas import MovementSchema
-from app.services.zone_service import ZoneService
 from app.services.filter_parser import _resolve_column
 
 
@@ -21,23 +16,24 @@ logger = logging.getLogger(__name__)
 
 logger.debug("start")
 
+
 class DataService:
     """ Вся логика вычислений и работы с БД"""
-	
+
     def __init__(self):
         self._sqlite_sesion = SQLiteSession()
         self._movement_repo = MovementRepository(self._sqlite_sesion)
 		
     def __enter__(self):
         return self
-    
+
     def __exit__(self, exc_type, exc_val, exc_tb):
         self._sqlite_sesion.close()
-		
+	
     def get_zones_types(self) -> List[str]:
         zones_types = self._movement_repo.get_reports_names()    
         return zones_types
-    
+
     def get_data(self, date_filter: str | None = None, filters: dict | None = None) -> pd.DataFrame:
         """
            Загрузка данных из SQLite
@@ -56,7 +52,7 @@ class DataService:
                 raise ValueError("База данных пуста. Сначала загрузите данные через /load-data")
             df['Дата'] = pd.to_datetime(df['Дата'], format='%Y-%m-%d %H:%M:%S')                
             return df
-            
+
         except Exception as e:
             raise ValueError(f"Ошибка при чтении данных: {str(e)}")
 
@@ -230,19 +226,16 @@ class DataService:
                 )
             df['Дата'] = pd.to_datetime(df['Дата'], format='%d.%m.%Y %H:%M:%S')
             df = df.where(pd.notnull(df), None)
-            logger.info(f'notnull {df.dtypes} \n modified {df}')
 
             schema = MovementSchema(many=True)
             logger.info(f'pd.read_excel done')
             
             validated_data = schema.load(df.to_dict('records'))
-
-            logger.info(f'data validation pass ok')
         
             try:
                 result, msg, added = self._movement_repo.load_from_excel_to_db(
                     validated_data)
-                logger.info(f'movement_repo.load_from_excel_to_db ok {result} , {msg} , {added}')
+                
                 return result, msg, added
             except Exception as e:
                 # Логируем полную ошибку с traceback

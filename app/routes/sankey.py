@@ -1,19 +1,16 @@
-import json
 import logging
 import os
-import random
-import plotly.graph_objects as go
 import pandas as pd
 import threading
 
 from datetime import datetime
-from fastapi import APIRouter, Request, Query, Body, Cookie, Response, HTTPException
+from fastapi import APIRouter, Request, Query, Body, Cookie, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import FileResponse
 from app.services.gif_service import GifService
 from app.services.data_service import DataService
-from app.services.sankey_service import SankeyService, create_snapshot_figure, prepare_sankey_data, get_link_colors, add_calibration_node, create_sankey_chart
+from app.services.sankey_service import SankeyService, create_snapshot_figure, prepare_sankey_data
 from app.db.schemas import NodeLayoutItem, SavePositionsResponse
 from app.services.filter_parser import parse_filter, FilterParseError
 from app.utils.read_filter import _read_filters_cookie

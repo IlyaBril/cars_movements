@@ -1,9 +1,7 @@
-import json
 import logging
 
 from datetime import datetime
-from fastapi import APIRouter, Request, Query, Body, Cookie, Response, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Cookie, Query, Request
 from fastapi.templating import Jinja2Templates
 
 from app.services.data_service import DataService
